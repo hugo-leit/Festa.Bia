@@ -94,6 +94,9 @@
   .form label { display: block; font-weight: bold; color: #cfe0ff; margin: 10px 0 4px; }
   .form input[type=text] { width: 100%; padding: 8px; font: inherit; font-size: 15px;
     border: 1px solid #7f9db9; background: #fff; }
+  .acomp-titulo { font-weight: bold; color: #ffd1e6; margin: 14px 0 4px; }
+  .acomp-linha { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .acomp-linha span { color: #cfe0ff; font-weight: bold; width: 18px; }
   .form .erro { color: #ffb3c8; }
   .form p { margin: 6px 0; font-size: 13px; }
   .contador { display: flex; align-items: center; gap: 6px; }
@@ -188,6 +191,7 @@
           <div class="num" id="qtd">1</div>
           <button type="button" onclick="mudar(1)">+</button>
         </div>
+        <div id="acomp"></div>
 
         <button class="btn-xp" id="btn" onclick="enviar()">confirmar presença ►</button>
         <div class="erro" id="erro"></div>
@@ -235,7 +239,7 @@
     marquee:  "★ ★ ★ confirme sua presença até 10/12!!! ★ ★ ★ vai ter bolo ★ ★ ★",
   };
   // Cole aqui o link do Apps Script (termina em /exec)
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxOaiDjQDrv_3C1a9WEvPkX2MY6inH0iGafu6ion5Eu2QUDhQggzeygqr87wI2X7CWf/exec";
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx4d2thsIICraWwPa0J6CursnKfM5bJuPmBwNK8I6R5WGiTkArM-NFQo4T1lTOU2z32/exec";
   // ========================
 
   const $ = id => document.getElementById(id);
@@ -275,11 +279,43 @@
   function mudar(n) {
     qtd = Math.min(20, Math.max(1, qtd + n));
     $("qtd").textContent = qtd;
+    desenharAcompanhantes();
+  }
+
+  const memAcomp = [];
+  // abre um campo de nome para cada acompanhante
+  function desenharAcompanhantes() {
+    const box = $("acomp");
+    box.querySelectorAll("input").forEach((inp, i) => memAcomp[i] = inp.value);
+    box.innerHTML = "";
+    if (qtd > 1) {
+      const t = document.createElement("div");
+      t.className = "acomp-titulo";
+      t.textContent = "nome dos seus acompanhantes:";
+      box.appendChild(t);
+    }
+    for (let i = 0; i < qtd - 1; i++) {
+      const linha = document.createElement("div");
+      linha.className = "acomp-linha";
+      linha.innerHTML = '<span></span><input type="text" maxlength="60">';
+      linha.querySelector("span").textContent = (i + 1) + ".";
+      const inp = linha.querySelector("input");
+      inp.placeholder = "nome do acompanhante " + (i + 1);
+      inp.value = memAcomp[i] || "";
+      box.appendChild(linha);
+    }
   }
 
   async function enviar() {
     const nome = $("nome").value.trim();
     if (!nome) { $("erro").textContent = "ops! escreve seu nome aí :P"; return; }
+    const acompanhantes = [...$("acomp").querySelectorAll("input")].map(i => i.value.trim());
+    const vazio = acompanhantes.findIndex(a => !a);
+    if (vazio >= 0) {
+      $("erro").textContent = `falta o nome do acompanhante ${vazio + 1} :P`;
+      $("acomp").querySelectorAll("input")[vazio].focus();
+      return;
+    }
 
     $("erro").textContent = "";
     $("btn").disabled = true; $("btn").textContent = "enviando...";
@@ -287,11 +323,12 @@
       await fetch(SCRIPT_URL, {
         method: "POST",
         mode: "no-cors",
-        body: new URLSearchParams({ nome, quantidade: qtd }),
+        body: new URLSearchParams({ nome, acompanhantes: JSON.stringify(acompanhantes) }),
       });
       $("formArea").innerHTML = "<p>presença confirmada ✔ valeu!</p>";
-      $("msgOk").textContent =
-        `${nome}, anotamos ${qtd} ${qtd === 1 ? "pessoa" : "pessoas"}. te espero lá!! =D`;
+      $("msgOk").textContent = acompanhantes.length
+        ? `${nome} + ${acompanhantes.length} (${acompanhantes.join(", ")}). te espero lá!! =D`
+        : `${nome}, presença anotada! te espero lá!! =D`;
       $("ok").style.display = "block";
       $("ok").scrollIntoView({ behavior: "smooth" });
     } catch (e) {
